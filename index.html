@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JJK Tactical Lab V5 - Combat Simulator</title>
+    <style>
+        :root { --jjk: #8a2be2; --cyan: #00ffff; --bg: #050505; --card: #111; --danger: #ff0055; --win: #00ff88; }
+        body { background: var(--bg); color: #fff; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 10px; }
+        .container { max-width: 500px; margin: 0 auto; }
+        
+        /* Header Hi-tech */
+        .header { border: 1px solid var(--jjk); padding: 10px; border-radius: 10px; margin-bottom: 15px; background: rgba(138, 43, 226, 0.05); }
+        .header h2 { margin: 0; font-size: 1rem; letter-spacing: 2px; color: var(--jjk); }
+
+        select { background: #000; color: var(--cyan); border: 1px solid #333; padding: 12px; width: 100%; margin: 5px 0; border-radius: 8px; outline: none; }
+        button { background: var(--jjk); color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-weight: bold; margin-top: 10px; cursor: pointer; text-transform: uppercase; }
+
+        /* Kết quả */
+        #res { display: none; margin-top: 20px; animation: fadeIn 0.4s; }
+        .card { background: var(--card); border: 1px solid #222; border-radius: 15px; padding: 15px; margin-bottom: 15px; }
+        
+        /* Chỉ số */
+        .stat-bar { background: #222; height: 6px; border-radius: 3px; margin: 8px 0; overflow: hidden; }
+        .fill { height: 100%; background: linear-gradient(90deg, var(--jjk), var(--cyan)); width: 0; transition: width 1s; }
+        .label { font-size: 0.7rem; color: #888; display: flex; justify-content: space-between; }
+
+        /* Combat Zone */
+        .vs-box { border: 1px solid var(--danger); background: rgba(255, 0, 85, 0.05); padding: 10px; border-radius: 10px; margin-top: 15px; }
+        .vs-title { color: var(--danger); font-weight: 900; font-size: 0.8rem; text-align: center; margin-bottom: 10px; }
+        
+        .description { font-size: 0.85rem; line-height: 1.4; color: #ddd; margin-top: 10px; }
+        .highlight { color: var(--cyan); font-weight: bold; }
+        .win-predict { color: var(--win); border: 1px solid var(--win); padding: 5px; display: block; text-align: center; margin-top: 10px; border-radius: 5px; font-size: 0.8rem; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>LÕI DỮ LIỆU JJK V5</h2>
+        <div style="font-size: 0.6rem; color: #555;">HỆ THỐNG MÔ PHỎNG CHIẾN ĐẤU & DUNG HỢP</div>
+    </div>
+
+    <select id="c1"></select>
+    <select id="c2"></select>
+    <button onclick="analyze()">KÍCH HOẠT PHÂN TÍCH</button>
+
+    <div id="res">
+        <div class="card">
+            <div style="color: var(--cyan); font-weight: bold; margin-bottom: 10px;">🛡️ THỂ DUNG HỢP</div>
+            <div id="fusionName" style="font-size: 1.2rem; font-weight: 900; margin-bottom: 10px;"></div>
+            
+            <div class="label">SỨC MẠNH TỔNG HỢP <span id="v1">0</span></div>
+            <div class="stat-bar"><div id="b1" class="fill"></div></div>
+
+            <div class="description" id="fusionDesc"></div>
+            <div style="margin-top:10px; font-size: 0.8rem;">
+                <b style="color:var(--win)">Điểm mạnh:</b> <span id="strength"></span>
+            </div>
+        </div>
+
+        <div class="vs-box">
+            <div class="vs-title">⚔️ GIẢ LẬP ĐỐI ĐẦU ⚔️</div>
+            <div class="description" id="vsDesc"></div>
+            <div class="win-predict" id="winner">DỰ ĐOÁN KẾT QUẢ: ĐANG TÍNH TOÁN...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const data = {
+        "Gojo Satoru": { ce: 100, tai: 95, spd: 100, skill: "Vô Hạ Hạn", ability: "Kiểm soát không gian tuyệt đối", advantage: "Không thể bị chạm vào" },
+        "Sukuna": { ce: 100, tai: 100, spd: 98, skill: "Cắt & Băm", ability: "Sát thương vật lý và chú thuật cực đại", advantage: "Kỹ năng chiến đấu bản năng" },
+        "Mahoraga": { ce: 90, tai: 98, spd: 85, skill: "Thích nghi", ability: "Khắc chế mọi thuật thức sau khi dính đòn", advantage: "Hồi phục và tiến hóa" },
+        "Yuji 80 tuổi": { ce: 95, tai: 90, spd: 80, skill: "Hắc Thiểm liên tục", ability: "Đấm trực tiếp vào linh hồn", advantage: "Kinh nghiệm chiến đấu thượng thừa" },
+        "Megumi": { ce: 82, tai: 75, spd: 80, skill: "Thập Chủng Ảnh", ability: "Triệu hồi thức thần hỗ trợ", advantage: "Chiến thuật đa dạng" },
+        "Choso": { ce: 88, tai: 85, spd: 82, skill: "Máu", ability: "Tấn công tầm xa và độc tố", advantage: "Lượng chú lực dồi dào" },
+        "Kenjaku": { ce: 95, tai: 85, spd: 85, skill: "Trọng lực", ability: "Thao túng chú linh", advantage: "Trí tuệ và mưu mẹo" },
+        "Yuki": { ce: 92, tai: 95, spd: 88, skill: "Khối lượng", ability: "Đòn đánh nặng nghìn tấn", advantage: "Sức mạnh cơ bắp tuyệt đối" }
+    };
+
+    const s1 = document.getElementById('c1'), s2 = document.getElementById('c2');
+    Object.keys(data).sort().forEach(n => { s1.innerHTML += `<option>${n}</option>`; s2.innerHTML += `<option>${n}</option>`; });
+
+    function analyze() {
+        const n1 = s1.value, n2 = s2.value;
+        if(n1 === n2) return alert("Hãy chọn 2 đối tượng khác nhau!");
+
+        const p1 = data[n1], p2 = data[n2];
+        document.getElementById('res').style.display = 'block';
+
+        // Xử lý Dung hợp
+        document.getElementById('fusionName').innerText = n1 + " × " + n2;
+        const totalCE = Math.round((p1.ce + p2.ce) / 2);
+        document.getElementById('v1').innerText = totalCE + "/100";
+        document.getElementById('b1').style.width = totalCE + "%";
+        
+        document.getElementById('fusionDesc').innerHTML = `Sự kết hợp giữa <span class="highlight">${p1.skill}</span> và <span class="highlight">${p2.skill}</span> tạo ra một thực thể có khả năng <span class="highlight">${p1.ability}</span> trong khi vẫn sở hữu <span class="highlight">${p2.advantage}</span>.`;
+        document.getElementById('strength').innerText = `Khả năng phòng thủ của ${n1} bù đắp cho điểm yếu của ${n2}, tạo ra một chiến binh công thủ toàn diện.`;
+
+        // Xử lý Đối đầu
+        let score1 = p1.ce + p1.tai + p1.spd;
+        let score2 = p2.ce + p2.tai + p2.spd;
+        
+        let battleText = "";
+        let winText = "";
+
+        if(n1 === "Gojo Satoru" && n2 === "Sukuna") {
+            battleText = "Trận chiến giữa Kẻ mạnh nhất lịch sử và Kẻ mạnh nhất hiện đại. Sukuna sẽ cố gắng dùng Lãnh địa để cắt xuyên Vô hạn của Gojo.";
+            winText = "KẾT QUẢ: CỰC KỲ CĂNG THẲNG (50/50)";
+        } else if(score1 > score2) {
+            battleText = `${n1} áp đảo ${n2} nhờ chỉ số <span class="highlight">Chú lực</span> và <span class="highlight">Tốc độ</span> vượt trội. ${n2} sẽ gặp khó khăn khi đối mặt với ${p1.skill}.`;
+            winText = `DỰ ĐOÁN: ${n1.toUpperCase()} THẮNG (Tỉ lệ: ${Math.round(score1/(score1+score2)*100)}%)`;
+        } else {
+            battleText = `${n2} có lợi thế hơn nhờ <span class="highlight">${p2.advantage}</span>. ${n1} cần phải sử dụng chiến thuật cực tốt mới có thể sống sót.`;
+            winText = `DỰ ĐOÁN: ${n2.toUpperCase()} THẮNG (Tỉ lệ: ${Math.round(score2/(score1+score2)*100)}%)`;
+        }
+
+        document.getElementById('vsDesc').innerHTML = battleText;
+        document.getElementById('winner').innerText = winText;
+    }
+</script>
+</body>
+</html>
